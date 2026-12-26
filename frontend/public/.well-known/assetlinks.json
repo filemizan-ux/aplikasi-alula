@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.onrender.aplikasi_alula.twa",
+        "sha256_cert_fingerprints": ["FF:17:39:70:D9:A1:F3:75:57:73:42:D6:8F:97:8B:7F:F6:CF:22:30:99:6F:24:87:24:BB:02:99:AB:0E:E3:E1"]
+      }
+    }]
