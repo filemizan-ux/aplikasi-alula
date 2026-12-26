@@ -1,4 +1,6 @@
 :root {
+  /* Tolak mode gelap paksa dari Chrome/Android: warna aplikasi dirancang terang. */
+  color-scheme: only light;
   --ink: #2e2a5a;
   --paper: #fdfcff;
   --sky: #c5e6ff;
