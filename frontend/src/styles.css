@@ -133,3 +133,7 @@ textarea { resize: vertical; }
 dialog.install { margin: auto auto 16px; width: min(440px, calc(100% - 32px)); border: 3px solid var(--ink); border-radius: 24px; padding: 20px; color: var(--ink); background: var(--paper); text-align: center; }
 dialog.install::backdrop { background: rgb(46 42 90 / 0.45); }
 dialog.install > * + * { margin-top: 12px; }
+
+.music { position: fixed; top: 10px; right: max(10px, calc(50% - 374px)); z-index: 2; width: 44px; height: 44px; border: 3px solid var(--ink); border-radius: 50%; background: #fff; font-size: 1.1rem; cursor: pointer; }
+.music[aria-pressed="false"] { opacity: 0.55; }
+input[type="file"] { padding: 10px; font-size: 0.9rem; }

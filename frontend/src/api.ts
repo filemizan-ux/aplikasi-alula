@@ -77,17 +77,21 @@ export const setSignedOutHandler = (handler: () => void) => {
   onSignedOut = handler;
 };
 
-export async function api<T>(path: string, method = "GET", body?: unknown): Promise<T> {
+export function api<T>(path: string, method = "GET", body?: unknown): Promise<T> {
+  if (body === undefined) return request<T>(path, { method });
+  return request<T>(path, { method, body: JSON.stringify(body), headers: { "Content-Type": "application/json" } });
+}
+
+export const extractText = (file: Blob) =>
+  request<{ text: string; truncated: boolean }>("/extract", { method: "POST", body: file, headers: { "Content-Type": "application/octet-stream" } });
+
+async function request<T>(path: string, init: RequestInit): Promise<T> {
   const token = parentToken ?? childToken;
   let response: Response;
   try {
     response = await fetch(`/api${path}`, {
-      method,
-      headers: {
-        ...(body !== undefined && { "Content-Type": "application/json" }),
-        ...(token && { Authorization: `Bearer ${token}` }),
-      },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      ...init,
+      headers: { ...init.headers, ...(token && { Authorization: `Bearer ${token}` }) },
     });
   } catch {
     throw new Error("Tidak bisa terhubung. Periksa internet lalu coba lagi.");

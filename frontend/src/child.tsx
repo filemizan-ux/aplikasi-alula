@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { playCorrect, unlockSound } from "./sound";
+import { duckMusic, playCorrect, playWrong, unlockSound } from "./sound";
 import { api, type Child, type Grade, type Material, type MaterialItem, type Result } from "./api";
 import { Back, ErrorText, Loading, submit, Tunas, useAction, useLoad } from "./ui";
 
@@ -65,9 +65,10 @@ function Lesson({ id, child, close }: { id: string; child: Child; close: () => v
   const stopReading = () => {
     if (canSpeak) speechSynthesis.cancel();
     setReading(false);
+    duckMusic(false);
   };
 
-  useEffect(() => () => { if (canSpeak) speechSynthesis.cancel(); }, []);
+  useEffect(() => () => { if (canSpeak) speechSynthesis.cancel(); duckMusic(false); }, []);
 
   if (!data) {
     return (
@@ -90,11 +91,12 @@ function Lesson({ id, child, close }: { id: string; child: Child; close: () => v
   const read = () => {
     speechSynthesis.cancel();
     setReading(true);
+    duckMusic(true); // musik dikecilkan saat membacakan
     data.summary.forEach((chunk, i) => {
       const speech = new SpeechSynthesisUtterance(chunk.text);
       speech.lang = "id-ID";
       speech.rate = 0.9;
-      if (i === data.summary.length - 1) speech.onend = () => setReading(false);
+      if (i === data.summary.length - 1) speech.onend = () => { setReading(false); duckMusic(false); };
       speechSynthesis.speak(speech);
     });
   };
@@ -182,6 +184,7 @@ function Quiz({ material, attempt, child, close, again }: {
       });
       setGrade(reply);
       if (reply.score >= 60) playCorrect();
+      else playWrong();
     });
   };
 

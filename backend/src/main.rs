@@ -3,6 +3,7 @@ mod auth;
 mod config;
 mod db;
 mod error;
+mod extract;
 mod routes;
 
 use std::sync::Arc;

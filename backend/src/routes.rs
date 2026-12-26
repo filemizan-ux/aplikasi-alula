@@ -1,4 +1,5 @@
-use axum::extract::{Path, Query, State as AxumState};
+use axum::body::Bytes;
+use axum::extract::{DefaultBodyLimit, Path, Query, State as AxumState};
 use axum::routing::{delete, get, post};
 use axum::{Json, Router};
 use serde::Deserialize;
@@ -8,9 +9,10 @@ use uuid::Uuid;
 
 use crate::auth::{self, Parent, Session};
 use crate::error::{AppError, Result};
-use crate::{ai, State};
+use crate::{ai, extract, State};
 
 const MAX_TEXT: usize = 30_000;
+const MAX_FILE: usize = 10 * 1024 * 1024;
 const AGE_GROUPS: [&str; 3] = ["5-7", "8-10", "11-13"];
 
 type Reply = Result<Json<Value>>;
@@ -28,6 +30,7 @@ pub fn router() -> Router<State> {
         )
         .route("/materials/{id}/status", post(set_status))
         .route("/materials/{id}/timer", post(set_timer))
+        .route("/extract", post(extract_text).layer(DefaultBodyLimit::max(MAX_FILE)))
         .route("/history", get(history))
         .route("/history/{id}", get(history_detail))
         .route("/attempts", post(start_attempt))
@@ -241,6 +244,19 @@ async fn get_material(
         "questions": questions,
         "timer_seconds": material.get::<_, i32>(4),
     })))
+}
+
+/// Teks dari file dikirim balik agar orang tua bisa memeriksanya dulu.
+async fn extract_text(_: Parent, AxumState(state): AxumState<State>, body: Bytes) -> Reply {
+    let text = extract::tidy(&extract::text_from(&state, body.to_vec()).await?);
+    if text.chars().count() < 20 {
+        return Err(AppError::bad(
+            "Tidak ada teks yang terbaca. Bila ini hasil scan, unggah sebagai foto (JPG atau PNG).",
+        ));
+    }
+    let truncated = text.chars().count() > MAX_TEXT;
+    let text: String = text.chars().take(MAX_TEXT).collect();
+    Ok(Json(json!({ "text": text, "truncated": truncated })))
 }
 
 #[derive(Deserialize)]

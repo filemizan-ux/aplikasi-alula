@@ -6,6 +6,7 @@ import "@fontsource/nunito/500.css";
 import "@fontsource/nunito/700.css";
 import "./styles.css";
 import { InstallPrompt } from "./install";
+import { MusicButton } from "./music";
 import { watchKeyboard } from "./keyboard";
 import { api, hasFamilyToken, leaveParent, setSignedOutHandler, type Child } from "./api";
 import { ChildArea } from "./child";
@@ -77,6 +78,7 @@ watchKeyboard();
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <App />
+    <MusicButton />
     <InstallPrompt />
   </StrictMode>,
 );

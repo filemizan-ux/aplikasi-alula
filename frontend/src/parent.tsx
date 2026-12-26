@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { AGE_GROUPS, api, type AgeGroup, type Child, type HistoryItem, type Material, type MaterialItem, type Question } from "./api";
+import { FilePicker } from "./upload";
 import { History, HistoryDetail } from "./history";
 import { RegisterChild } from "./start";
 import { Back, Chips, ErrorText, Loading, submit, useAction, useLoad } from "./ui";
@@ -96,6 +97,12 @@ function AddMaterial({ back, created }: { back: () => void; created: (id: string
         Judul
         <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} required />
       </label>
+      <FilePicker
+        onText={(found, name) => {
+          setText((current) => [current.trim(), found].filter(Boolean).join("\n\n").slice(0, MAX_TEXT));
+          setTitle((current) => current || name.slice(0, 80));
+        }}
+      />
       <label>
         Materi
         <textarea rows={10} value={text} onChange={(e) => setText(e.target.value)} maxLength={MAX_TEXT} placeholder="Tempel atau ketik materi di sini…" required />
