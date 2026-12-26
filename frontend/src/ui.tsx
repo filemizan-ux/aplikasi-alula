@@ -1,3 +1,4 @@
+import { useBackHandler } from "./back";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 
 /** Maskot orisinal aplikasi: Tunas. */
@@ -76,6 +77,7 @@ export const submit = (handler: () => void) => (event: FormEvent) => {
 };
 
 export function Back({ onClick, children = "Kembali" }: { onClick: () => void; children?: ReactNode }) {
+  useBackHandler(onClick);
   return <button type="button" className="link back" onClick={onClick}>‹ {children}</button>;
 }
 

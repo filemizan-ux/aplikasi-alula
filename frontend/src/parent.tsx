@@ -7,8 +7,8 @@ import { Back, Chips, ErrorText, Loading, submit, useAction, useLoad } from "./u
 
 type View = { name: "list" } | { name: "add" } | { name: "register" } | { name: "review"; id: string } | { name: "history" } | { name: "attempt"; item: HistoryItem };
 
-export function ParentArea({ leave }: { leave: () => void }) {
-  const [view, setView] = useState<View>({ name: "list" });
+export function ParentArea({ leave, noChildren }: { leave: () => void; noChildren: boolean }) {
+  const [view, setView] = useState<View>(noChildren ? { name: "register" } : { name: "list" });
   const list = () => setView({ name: "list" });
   if (view.name === "add") return <AddMaterial back={list} created={(id) => setView({ name: "review", id })} />;
   if (view.name === "register") return <RegisterChild back={list} done={list} />;

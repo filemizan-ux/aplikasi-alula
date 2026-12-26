@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useBackHandler } from "./back";
 import { duckMusic, playCorrect, playWrong, unlockSound } from "./sound";
 import { api, type Child, type Grade, type Material, type MaterialItem, type Result } from "./api";
 import { Back, ErrorText, Loading, submit, Tunas, useAction, useLoad } from "./ui";
@@ -132,6 +133,7 @@ function Quiz({ material, attempt, child, close, again }: {
   const [grade, setGrade] = useState<Grade | null>(null);
   const [result, setResult] = useState<Result | null>(null);
   const action = useAction();
+  useBackHandler(result ? close : undefined);
   const question = material.questions[index];
   const last = index === material.questions.length - 1;
   const [left, setLeft] = useState<number | null>(null);

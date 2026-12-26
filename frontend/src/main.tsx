@@ -9,12 +9,13 @@ import { InstallPrompt } from "./install";
 import { MusicButton } from "./music";
 import { watchKeyboard } from "./keyboard";
 import { api, hasFamilyToken, leaveParent, setSignedOutHandler, type Child } from "./api";
+import { ExitConfirm } from "./back";
 import { ChildArea } from "./child";
 import { ParentArea } from "./parent";
-import { FamilyLogin, ParentLogin, RegisterChild, WhoLearns } from "./start";
+import { FamilyLogin, ParentLogin, WhoLearns } from "./start";
 import { Loading, useLoad } from "./ui";
 
-type Screen = "who" | "register" | "pin" | "parent" | { child: Child };
+type Screen = "who" | "pin" | "parent" | { child: Child };
 
 function Family() {
   const [screen, setScreen] = useState<Screen>("who");
@@ -27,7 +28,7 @@ function Family() {
 
   if (typeof screen === "object") return <ChildArea child={screen.child} leave={home} />;
   if (screen === "pin") return <ParentLogin done={() => setScreen("parent")} back={home} />;
-  if (screen === "parent") return <ParentArea leave={home} />;
+  if (screen === "parent") return <ParentArea leave={home} noChildren={children.data?.length === 0} />;
 
   if (!children.data) {
     return (
@@ -37,24 +38,10 @@ function Family() {
     );
   }
 
-  // Pertama kali dipakai: langsung ke pendaftaran anak.
-  if (screen === "register" || children.data.length === 0) {
-    return (
-      <RegisterChild
-        back={children.data.length > 0 ? home : undefined}
-        done={(child) => {
-          children.setData([...children.data!, child]);
-          setScreen("who");
-        }}
-      />
-    );
-  }
-
   return (
     <WhoLearns
       profiles={children.data}
       pick={(child) => setScreen({ child })}
-      register={() => setScreen("register")}
       parent={() => setScreen("pin")}
     />
   );
@@ -78,6 +65,7 @@ watchKeyboard();
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <App />
+    <ExitConfirm />
     <MusicButton />
     <InstallPrompt />
   </StrictMode>,
