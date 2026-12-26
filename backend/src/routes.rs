@@ -1,6 +1,6 @@
 use axum::body::Bytes;
 use axum::extract::{DefaultBodyLimit, Path, Query, State as AxumState};
-use axum::routing::{delete, get, post};
+use axum::routing::{get, post, put};
 use axum::{Json, Router};
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -22,7 +22,7 @@ pub fn router() -> Router<State> {
         .route("/health", get(|| async { "ok" }))
         .route("/login", post(login))
         .route("/children", get(list_children).post(add_child))
-        .route("/children/{id}", delete(remove_child))
+        .route("/children/{id}", put(update_child).delete(remove_child))
         .route("/materials", get(list_materials).post(create_material))
         .route(
             "/materials/{id}",
@@ -30,6 +30,7 @@ pub fn router() -> Router<State> {
         )
         .route("/materials/{id}/status", post(set_status))
         .route("/materials/{id}/timer", post(set_timer))
+        .route("/materials/{id}/children", post(set_audience))
         .route("/extract", post(extract_text).layer(DefaultBodyLimit::max(MAX_FILE)))
         .route("/history", get(history))
         .route("/history/{id}", get(history_detail))
@@ -138,6 +139,36 @@ async fn add_child(
     Ok(Json(json!({ "id": rows[0].get::<_, Uuid>(0) })))
 }
 
+async fn update_child(
+    _: Parent,
+    AxumState(state): AxumState<State>,
+    Path(id): Path<Uuid>,
+    Json(body): Json<NewChild>,
+) -> Reply {
+    let nickname = text(&body.nickname, "Nama panggilan", 30)?;
+    let avatar = text(&body.avatar, "Gambar", 8)?;
+    let age = age_group(&body.age_group)?;
+    let rows = state
+        .db
+        .client()
+        .await?
+        .query_typed(
+            "update children set nickname = $2, avatar = $3, age_group = $4
+             where id = $1 returning id",
+            &[
+                (&id, Type::UUID),
+                (&nickname, Type::TEXT),
+                (&avatar, Type::TEXT),
+                (&age, Type::TEXT),
+            ],
+        )
+        .await?;
+    if rows.is_empty() {
+        return Err(AppError::not_found());
+    }
+    ok()
+}
+
 async fn remove_child(
     _: Parent,
     AxumState(state): AxumState<State>,
@@ -173,9 +204,10 @@ async fn list_materials(
                     coalesce(jsonb_array_length(m.summary), 0) > 0,
                     (select count(*) from questions q where q.material_id = m.id)::int,
                     (select max(a.stars) from attempts a
-                     where a.material_id = m.id and a.child_id = $1 and a.finished_at is not null)
+                     where a.material_id = m.id and a.child_id = $1 and a.finished_at is not null),
+                    m.child_ids
              from materials m
-             where $2 or m.status = 'published'
+             where $2 or (m.status = 'published' and (m.child_ids is null or $1 = any(m.child_ids)))
              order by m.created_at desc",
             &[(&query.child_id, Type::UUID), (&session.parent, Type::BOOL)],
         )
@@ -191,6 +223,7 @@ async fn list_materials(
                 "has_summary": r.get::<_, bool>(4),
                 "question_count": r.get::<_, i32>(5),
                 "stars": r.get::<_, Option<i32>>(6),
+                "child_ids": r.get::<_, Option<Vec<Uuid>>>(7),
             })
         })
         .collect();
@@ -201,13 +234,19 @@ async fn get_material(
     session: Session,
     AxumState(state): AxumState<State>,
     Path(id): Path<Uuid>,
+    Query(query): Query<ListQuery>,
 ) -> Reply {
     let client = state.db.client().await?;
     let rows = client
         .query_typed(
-            "select title, status, age_group, summary, timer_seconds from materials
-             where id = $1 and ($2 or status = 'published')",
-            &[(&id, Type::UUID), (&session.parent, Type::BOOL)],
+            "select title, status, age_group, summary, timer_seconds, child_ids from materials
+             where id = $1 and ($2 or (status = 'published'
+                   and (child_ids is null or $3 = any(child_ids))))",
+            &[
+                (&id, Type::UUID),
+                (&session.parent, Type::BOOL),
+                (&query.child_id, Type::UUID),
+            ],
         )
         .await?;
     let material = rows.first().ok_or_else(AppError::not_found)?;
@@ -243,6 +282,7 @@ async fn get_material(
         "summary": material.get::<_, Option<Value>>(3).unwrap_or_else(|| json!([])),
         "questions": questions,
         "timer_seconds": material.get::<_, i32>(4),
+        "child_ids": material.get::<_, Option<Vec<Uuid>>>(5),
     })))
 }
 
@@ -267,6 +307,17 @@ struct NewMaterial {
     summary: bool,
     choice: u8,
     essay: u8,
+    child_ids: Option<Vec<Uuid>>,
+}
+
+/// Daftar kosong berarti tidak ada anak yang dipilih, jadi ditolak.
+fn audience(child_ids: &Option<Vec<Uuid>>) -> Result<()> {
+    match child_ids {
+        Some(list) if list.is_empty() || list.len() > 50 => {
+            Err(AppError::bad("Pilih anak yang mendapat materi ini"))
+        }
+        _ => Ok(()),
+    }
 }
 
 /// Acak urutan pilihan supaya jawaban benar tidak selalu di posisi yang sama.
@@ -338,6 +389,7 @@ async fn create_material(
     let title = text(&body.title, "Judul", 80)?;
     let source = text(&body.text, "Materi", MAX_TEXT)?;
     let age = age_group(&body.age_group)?;
+    audience(&body.child_ids)?;
     let choice = body.choice.min(10);
     // Umur 5-7 hanya pilihan ganda.
     let essay = if age == "5-7" { 0 } else { body.essay.min(5) };
@@ -389,13 +441,14 @@ async fn create_material(
     let summary = Value::Array(summary);
     let id: Uuid = tx
         .query_typed(
-            "insert into materials (title, source_type, source_text, age_group, summary)
-             values ($1, 'text', $2, $3, $4) returning id",
+            "insert into materials (title, source_type, source_text, age_group, summary, child_ids)
+             values ($1, 'text', $2, $3, $4, $5) returning id",
             &[
                 (&title, Type::TEXT),
                 (&source, Type::TEXT),
                 (&age, Type::TEXT),
                 (&summary, Type::JSONB),
+                (&body.child_ids, Type::UUID_ARRAY),
             ],
         )
         .await?[0]
@@ -589,6 +642,33 @@ async fn set_timer(
     ok()
 }
 
+#[derive(Deserialize)]
+struct Audience {
+    child_ids: Option<Vec<Uuid>>,
+}
+
+async fn set_audience(
+    _: Parent,
+    AxumState(state): AxumState<State>,
+    Path(id): Path<Uuid>,
+    Json(body): Json<Audience>,
+) -> Reply {
+    audience(&body.child_ids)?;
+    let rows = state
+        .db
+        .client()
+        .await?
+        .query_typed(
+            "update materials set child_ids = $2 where id = $1 returning id",
+            &[(&id, Type::UUID), (&body.child_ids, Type::UUID_ARRAY)],
+        )
+        .await?;
+    if rows.is_empty() {
+        return Err(AppError::not_found());
+    }
+    ok()
+}
+
 async fn remove_material(
     _: Parent,
     AxumState(state): AxumState<State>,
@@ -624,6 +704,7 @@ async fn start_attempt(
             "insert into attempts (child_id, material_id)
              select c.id, m.id from children c, materials m
              where c.id = $1 and m.id = $2 and m.status = 'published'
+               and (m.child_ids is null or c.id = any(m.child_ids))
              returning id",
             &[(&body.child_id, Type::UUID), (&body.material_id, Type::UUID)],
         )

@@ -58,7 +58,7 @@ function Home({ child, open, leave }: { child: Child; open: (id: string) => void
 const canSpeak = "speechSynthesis" in window;
 
 function Lesson({ id, child, close }: { id: string; child: Child; close: () => void }) {
-  const { data, error, reload } = useLoad(() => api<Material>(`/materials/${id}`), id);
+  const { data, error, reload } = useLoad(() => api<Material>(`/materials/${id}?child_id=${child.id}`), id);
   const [attempt, setAttempt] = useState<string | null>(null);
   const action = useAction();
   const [reading, setReading] = useState(false);

@@ -11,6 +11,7 @@ export type MaterialItem = {
   has_summary: boolean;
   question_count: number;
   stars: number | null;
+  child_ids: string[] | null;
 };
 
 export type Question = {
@@ -31,6 +32,7 @@ export type Material = {
   summary: { icon: string; text: string }[];
   questions: Question[];
   timer_seconds: number;
+  child_ids: string[] | null;
 };
 
 export type HistoryItem = {

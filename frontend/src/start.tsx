@@ -41,15 +41,16 @@ export function ParentLogin({ done, back }: { done: () => void; back: () => void
   );
 }
 
-export function RegisterChild({ done, back }: { done: () => void; back: () => void }) {
-  const [nickname, setNickname] = useState("");
-  const [avatar, setAvatar] = useState(AVATARS[0]);
-  const [age, setAge] = useState<AgeGroup>("5-7");
+export function ChildForm({ child, done, back }: { child?: Child; done: () => void; back: () => void }) {
+  const [nickname, setNickname] = useState(child?.nickname ?? "");
+  const [avatar, setAvatar] = useState(child?.avatar ?? AVATARS[0]);
+  const [age, setAge] = useState<AgeGroup>(child?.age_group ?? "5-7");
   const { busy, error, run } = useAction();
 
   const save = () =>
     run(async () => {
-      await api("/children", "POST", { nickname, avatar, age_group: age });
+      const data = { nickname, avatar, age_group: age };
+      await (child ? api(`/children/${child.id}`, "PUT", data) : api("/children", "POST", data));
       done();
     });
 
@@ -57,7 +58,7 @@ export function RegisterChild({ done, back }: { done: () => void; back: () => vo
     <form className="app" onSubmit={submit(save)}>
       <Back onClick={back} />
       <Tunas />
-      <h1 className="center">Daftarkan anak</h1>
+      <h1 className="center">{child ? "Ubah data anak" : "Daftarkan anak"}</h1>
       <label>
         Nama panggilan
         <input value={nickname} onChange={(e) => setNickname(e.target.value)} maxLength={30} autoComplete="off" required />
@@ -65,7 +66,7 @@ export function RegisterChild({ done, back }: { done: () => void; back: () => vo
       <Chips label="Pilih teman" value={avatar} onChange={setAvatar} options={AVATARS.map((a) => ({ value: a, label: a }))} />
       <Chips label="Umur" value={age} onChange={setAge} options={AGE_GROUPS.map((a) => ({ value: a, label: `${a.replace("-", "–")} tahun` }))} />
       <ErrorText message={error} />
-      <button className="btn" disabled={busy || !nickname.trim()}>Daftarkan</button>
+      <button className="btn" disabled={busy || !nickname.trim()}>{child ? "Simpan" : "Daftarkan"}</button>
     </form>
   );
 }

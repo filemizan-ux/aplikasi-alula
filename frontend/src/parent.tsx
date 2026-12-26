@@ -2,16 +2,18 @@ import { useState } from "react";
 import { AGE_GROUPS, api, type AgeGroup, type Child, type HistoryItem, type Material, type MaterialItem, type Question } from "./api";
 import { FilePicker } from "./upload";
 import { History, HistoryDetail } from "./history";
-import { RegisterChild } from "./start";
+import { AudiencePicker, audienceName } from "./audience";
+import { ChildForm } from "./start";
 import { Back, Chips, ErrorText, Loading, submit, useAction, useLoad } from "./ui";
 
-type View = { name: "list" } | { name: "add" } | { name: "register" } | { name: "review"; id: string } | { name: "history" } | { name: "attempt"; item: HistoryItem };
+type View = { name: "list" } | { name: "add" } | { name: "register" } | { name: "edit"; child: Child } | { name: "review"; id: string } | { name: "history" } | { name: "attempt"; item: HistoryItem };
 
 export function ParentArea({ leave, noChildren }: { leave: () => void; noChildren: boolean }) {
   const [view, setView] = useState<View>(noChildren ? { name: "register" } : { name: "list" });
   const list = () => setView({ name: "list" });
   if (view.name === "add") return <AddMaterial back={list} created={(id) => setView({ name: "review", id })} />;
-  if (view.name === "register") return <RegisterChild back={list} done={list} />;
+  if (view.name === "register") return <ChildForm back={list} done={list} />;
+  if (view.name === "edit") return <ChildForm child={view.child} back={list} done={list} />;
   if (view.name === "review") return <Review key={view.id} id={view.id} back={list} />;
   if (view.name === "history") return <History back={list} open={(item) => setView({ name: "attempt", item })} />;
   if (view.name === "attempt") return <HistoryDetail item={view.item} back={() => setView({ name: "history" })} />;
@@ -22,6 +24,8 @@ function ParentHome({ go, leave }: { go: (view: View) => void; leave: () => void
   const materials = useLoad(() => api<MaterialItem[]>("/materials"), "materials");
   const children = useLoad(() => api<Child[]>("/children"), "children");
   const action = useAction();
+  const [only, setOnly] = useState("");
+  const shown = materials.data?.filter((m) => !only || m.child_ids === null || m.child_ids.includes(only));
 
   const remove = (child: Child) => {
     if (!confirm(`Hapus profil ${child.nickname}? Semua nilai dan bintangnya ikut terhapus.`)) return;
@@ -39,17 +43,23 @@ function ParentHome({ go, leave }: { go: (view: View) => void; leave: () => void
       <button className="btn plain" onClick={() => go({ name: "history" })}>📋 Riwayat quiz</button>
 
       <h2>Materi</h2>
-      {!materials.data ? (
+      {(children.data?.length ?? 0) > 1 && (
+        <Chips label="Tampilkan untuk" value={only} onChange={setOnly} options={[{ value: "", label: "Semua" }, ...children.data!.map((c) => ({ value: c.id, label: `${c.avatar} ${c.nickname}` }))]} />
+      )}
+      {!shown ? (
         <Loading error={materials.error} retry={materials.reload} />
-      ) : materials.data.length === 0 ? (
+      ) : shown.length === 0 ? (
         <p>Belum ada materi.</p>
       ) : (
-        materials.data.map((m) => (
+        shown.map((m) => (
           <button key={m.id} className={`card ${m.status === "draft" ? "sun" : "mint"}`} onClick={() => go({ name: "review", id: m.id })}>
             <span>
               <h3>{m.title}</h3>
               <small>
                 {m.status === "draft" ? "Draf, belum terlihat anak" : "Sudah terbit"}, umur {m.age_group}, {m.question_count} soal
+              </small>
+              <small>
+                Untuk {audienceName(m.child_ids, children.data ?? [])}
               </small>
             </span>
           </button>
@@ -60,7 +70,10 @@ function ParentHome({ go, leave }: { go: (view: View) => void; leave: () => void
       {children.data?.map((c) => (
         <div key={c.id} className="row box">
           <span>{c.avatar} {c.nickname} ({c.age_group}) ⭐ {c.stars}</span>
-          <button className="link" onClick={() => remove(c)} disabled={action.busy}>Hapus</button>
+          <span className="actions">
+            <button className="link" onClick={() => go({ name: "edit", child: c })}>Ubah</button>
+            <button className="link" onClick={() => remove(c)} disabled={action.busy}>Hapus</button>
+          </span>
         </div>
       ))}
       <ErrorText message={action.error || children.error} />
@@ -78,13 +91,22 @@ function AddMaterial({ back, created }: { back: () => void; created: (id: string
   const [summary, setSummary] = useState(true);
   const [choice, setChoice] = useState(5);
   const [essay, setEssay] = useState(2);
+  const [audience, setAudience] = useState<string[] | null>(null);
+  const children = useLoad(() => api<Child[]>("/children"), "children");
   const action = useAction();
+
+  // Umur mengikuti anak yang dipilih; masih bisa diganti.
+  const pickAudience = (next: string[] | null) => {
+    setAudience(next);
+    const first = children.data?.find((c) => c.id === next?.[0]);
+    if (first) setAge(first.age_group);
+  };
   const essayCount = age === "5-7" ? 0 : essay;
 
   const save = () =>
     action.run(async () => {
       const { id } = await api<{ id: string }>("/materials", "POST", {
-        title, text, age_group: age, summary, choice, essay: essayCount,
+        title, text, age_group: age, summary, choice, essay: essayCount, child_ids: audience,
       });
       created(id);
     });
@@ -108,6 +130,7 @@ function AddMaterial({ back, created }: { back: () => void; created: (id: string
         <textarea rows={10} value={text} onChange={(e) => setText(e.target.value)} maxLength={MAX_TEXT} placeholder="Tempel atau ketik materi di sini…" required />
         <span className="muted">{text.length} / {MAX_TEXT}. Jangan masukkan data pribadi.</span>
       </label>
+      <AudiencePicker childList={children.data ?? []} value={audience} onChange={pickAudience} />
       <Chips label="Untuk umur" value={age} onChange={setAge} options={AGE_GROUPS.map((a) => ({ value: a, label: a.replace("-", "–") }))} />
       <Chips label="Rangkuman" value={summary ? "ya" : "tidak"} onChange={(v) => setSummary(v === "ya")} options={[{ value: "ya", label: "Buat" }, { value: "tidak", label: "Tidak usah" }]} />
       <Chips label="Soal pilihan ganda" value={choice} onChange={setChoice} options={[0, 3, 5, 10].map((n) => ({ value: n, label: String(n) }))} />
@@ -117,7 +140,7 @@ function AddMaterial({ back, created }: { back: () => void; created: (id: string
         <Chips label="Soal essay" value={essay} onChange={setEssay} options={[0, 2, 3, 5].map((n) => ({ value: n, label: String(n) }))} />
       )}
       <ErrorText message={action.error} />
-      <button className="btn push" disabled={action.busy || (!summary && choice === 0 && essayCount === 0)}>
+      <button className="btn push" disabled={action.busy || audience?.length === 0 || (!summary && choice === 0 && essayCount === 0)}>
         {action.busy ? "AI sedang membuat, tunggu sebentar…" : "Buat dengan AI"}
       </button>
     </form>
@@ -127,6 +150,7 @@ function AddMaterial({ back, created }: { back: () => void; created: (id: string
 function Review({ id, back }: { id: string; back: () => void }) {
   const { data, error, reload, setData } = useLoad(() => api<Material>(`/materials/${id}`), id);
   const action = useAction();
+  const children = useLoad(() => api<Child[]>("/children"), "children");
 
   if (!data) {
     return (
@@ -150,6 +174,15 @@ function Review({ id, back }: { id: string; back: () => void }) {
       change({ timer_seconds: seconds });
     });
 
+  const setAudience = (child_ids: string[] | null) => {
+    // Belum ada yang dipilih: tampilkan dulu, simpan setelah ada pilihan.
+    if (child_ids?.length === 0) return change({ child_ids });
+    action.run(async () => {
+      await api(`/materials/${id}/children`, "POST", { child_ids });
+      change({ child_ids });
+    });
+  };
+
   const save = () => api(`/materials/${id}`, "PUT", { title: data.title, summary: data.summary, questions: data.questions });
   const setStatus = (status: string) => api(`/materials/${id}/status`, "POST", { status });
 
@@ -170,6 +203,7 @@ function Review({ id, back }: { id: string; back: () => void }) {
           ? "Dibuat oleh AI, bisa salah. Perbaiki sebelum diterbitkan. Perubahan hilang bila keluar tanpa menyimpan."
           : "Tarik kembali menjadi draf untuk mengubah isinya."}
       </p>
+      <AudiencePicker childList={children.data ?? []} value={data.child_ids} onChange={setAudience} />
       {data.questions.length > 0 && (
         <>
           <Chips label="Timer per soal" value={data.timer_seconds} onChange={setTimer} options={[0, 15, 30, 60, 120].map((n) => ({ value: n, label: n === 0 ? "Tanpa" : `${n} dtk` }))} />
