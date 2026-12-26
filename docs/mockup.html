@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rancangan layar Belajar Alula</title>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#2e2a5a; --paper:#fdfcff; --sky:#c5e6ff; --lilac:#ddd1ff;
+    --mint:#c6f2dd; --sun:#ffe07a; --berry:#ffc2d4;
+    --display:"Baloo 2",system-ui,sans-serif; --body:"Nunito",system-ui,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:var(--body);font-weight:700;color:var(--ink);background:#eeeafb;padding:32px 20px}
+  h1,h2,h3,.big{font-family:var(--display);line-height:1.15}
+  header{max-width:1120px;margin:0 auto 28px}
+  header p{max-width:65ch;margin-top:6px}
+  main{max-width:1120px;margin:auto;display:grid;gap:32px 24px;grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+  figure{display:flex;flex-direction:column;align-items:center;gap:10px}
+  figcaption{font-size:14px;text-align:center;max-width:34ch}
+  .screen{width:100%;max-width:340px;height:640px;background:var(--paper);border:6px solid var(--ink);border-radius:36px;padding:22px 18px;display:flex;flex-direction:column;gap:14px;overflow:hidden}
+  .btn{display:block;width:100%;border:3px solid var(--ink);border-radius:18px;box-shadow:0 5px 0 var(--ink);background:var(--sun);padding:13px 14px;font:800 17px var(--display);color:var(--ink);text-align:center}
+  .btn.plain{background:#fff}
+  .card{border-radius:22px;padding:14px 16px;display:flex;gap:12px;align-items:center}
+  .card small{display:block;font-size:13px;font-weight:500}
+  .icon{font-size:32px}
+  .sky{background:var(--sky)} .lilac{background:var(--lilac)} .mint{background:var(--mint)} .sun{background:#fff0b8} .berry{background:var(--berry)}
+  .row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+  .push{margin-top:auto}
+  .center{text-align:center}
+  /* jalur batu loncatan: progres quiz */
+  .path{display:flex;gap:7px}
+  .path i{flex:1;height:14px;border-radius:10px;background:#e9e6f4}
+  .path i.done{background:#62cf9b} .path i.now{background:var(--sun);outline:3px solid var(--ink)}
+  .option{border:3px solid #d8d3ee;border-radius:18px;padding:13px 14px;font-size:16px;background:#fff}
+  .option.picked{border-color:var(--ink);background:var(--mint)}
+  .field{border:3px solid #d8d3ee;border-radius:16px;padding:12px;background:#fff;font-weight:500;font-size:14px}
+  .chips{display:flex;gap:8px;flex-wrap:wrap}
+  .chips span{border:3px solid #d8d3ee;border-radius:40px;padding:6px 13px;font-size:14px}
+  .chips span.on{border-color:var(--ink);background:var(--lilac)}
+  svg{display:block;margin:0 auto;flex:none}
+  .btn{font-size:16px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Rancangan layar Belajar Alula</h1>
+  <p>Delapan layar utama, digambar di ukuran ponsel. Di tablet dan desktop, isinya sama dengan lebar maksimal 768 px di tengah layar. Nama dan materi di sini hanya contoh.</p>
+</header>
+
+<svg width="0" height="0" style="position:absolute">
+  <!-- maskot orisinal: Tunas -->
+  <symbol id="tunas" viewBox="0 0 100 100">
+    <path d="M50 26C48 10 34 6 24 9c2 13 14 19 26 17zm0 0c2-12 14-18 26-15-3 12-13 17-26 15z" fill="#62cf9b" stroke="#2e2a5a" stroke-width="3" stroke-linejoin="round"/>
+    <ellipse cx="50" cy="60" rx="35" ry="33" fill="#ffe07a" stroke="#2e2a5a" stroke-width="3"/>
+    <circle cx="38" cy="56" r="4.5" fill="#2e2a5a"/><circle cx="62" cy="56" r="4.5" fill="#2e2a5a"/>
+    <circle cx="29" cy="68" r="6" fill="#ffc2d4"/><circle cx="71" cy="68" r="6" fill="#ffc2d4"/>
+    <path d="M41 69q9 10 18 0" fill="none" stroke="#2e2a5a" stroke-width="3.5" stroke-linecap="round"/>
+  </symbol>
+</svg>
+
+<main>
+  <figure>
+    <div class="screen center">
+      <svg width="130" height="130" style="margin-top:40px"><use href="#tunas"/></svg>
+      <h2 class="big" style="font-size:30px">Siapa yang belajar?</h2>
+      <div class="card berry"><span class="icon">🦊</span><h3>Alula</h3></div>
+      <div class="card sky"><span class="icon">🐳</span><h3>Adik</h3></div>
+      <div class="push"><div class="btn plain">🔒 Masuk sebagai orang tua</div></div>
+    </div>
+    <figcaption>1. Pilih profil. Menu orang tua dikunci dengan PIN.</figcaption>
+  </figure>
+
+  <figure>
+    <div class="screen">
+      <div class="row"><h2>Halo, Alula!</h2><span class="big">⭐ 24</span></div>
+      <svg width="96" height="96"><use href="#tunas"/></svg>
+      <h3>Mau belajar apa hari ini?</h3>
+      <div class="card mint"><span class="icon">🌱</span><div><h3>Fotosintesis</h3><small>Baru. Rangkuman dan 6 soal</small></div></div>
+      <div class="card sky"><span class="icon">🪐</span><div><h3>Tata surya</h3><small>⭐⭐⭐ Sudah selesai</small></div></div>
+      <div class="card lilac"><span class="icon">➗</span><div><h3>Pecahan</h3><small>⭐⭐ Coba lagi yuk</small></div></div>
+    </div>
+    <figcaption>2. Beranda anak. Hanya materi yang sudah disetujui orang tua.</figcaption>
+  </figure>
+
+  <figure>
+    <div class="screen">
+      <h2>🌱 Fotosintesis</h2>
+      <div class="card mint"><p>Tumbuhan bisa membuat makanannya sendiri. Namanya <b>fotosintesis</b>.</p></div>
+      <div class="card sun"><span class="icon">☀️</span><p>Daun menangkap cahaya matahari.</p></div>
+      <div class="card sky"><span class="icon">💧</span><p>Akar menyerap air dari tanah.</p></div>
+      <div class="card berry"><span class="icon">🌬️</span><p>Hasilnya makanan dan oksigen.</p></div>
+      <div class="push btn plain">🔊 Bacakan</div>
+      <div class="btn">Mulai quiz</div>
+    </div>
+    <figcaption>3. Rangkuman dalam potongan pendek, bisa dibacakan.</figcaption>
+  </figure>
+
+  <figure>
+    <div class="screen">
+      <div class="path"><i class="done"></i><i class="done"></i><i class="now"></i><i></i><i></i><i></i></div>
+      <h2 style="margin:24px 0 6px">Bagian mana yang menyerap air?</h2>
+      <div class="option">🍃 Daun</div>
+      <div class="option picked">🥕 Akar</div>
+      <div class="option">🌸 Bunga</div>
+      <div class="option">🍎 Buah</div>
+      <div class="push btn">Periksa jawaban</div>
+    </div>
+    <figcaption>4. Quiz pilihan ganda, satu soal per layar.</figcaption>
+  </figure>
+
+  <figure>
+    <div class="screen">
+      <div class="path"><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="now"></i></div>
+      <h2>Kenapa tumbuhan butuh matahari?</h2>
+      <div class="field">Supaya bisa membuat makanan.</div>
+      <div class="card mint"><svg width="52" height="52" style="margin:0"><use href="#tunas"/></svg><div><h3>Bagus sekali!</h3><small>Jawabanmu benar. Coba tambahkan: cahaya itu jadi tenaga untuk memasak makanan di daun.</small></div></div>
+      <div class="push btn">Lihat hasil</div>
+    </div>
+    <figcaption>5. Essay dinilai AI dengan komentar yang menyemangati.</figcaption>
+  </figure>
+
+  <figure>
+    <div class="screen center sun">
+      <div style="font-size:56px;margin-top:50px">⭐⭐⭐</div>
+      <svg width="170" height="170"><use href="#tunas"/></svg>
+      <h2 style="font-size:32px">Hebat, Alula!</h2>
+      <p>5 dari 6 jawaban tepat.</p>
+      <div class="push btn">Kembali ke beranda</div>
+      <div class="btn plain">Ulangi quiz</div>
+    </div>
+    <figcaption>6. Hasil dan bintang.</figcaption>
+  </figure>
+
+  <figure>
+    <div class="screen">
+      <h2>Tambah materi</h2>
+      <div class="chips"><span class="on">Ketik</span><span>File</span><span>Link</span></div>
+      <div class="field" style="height:150px">Tempel atau ketik materi di sini…</div>
+      <h3>Untuk umur</h3>
+      <div class="chips"><span>5–7</span><span class="on">8–10</span><span>11–13</span></div>
+      <h3>Yang dibuat</h3>
+      <div class="chips"><span class="on">Rangkuman</span><span class="on">Pilihan ganda</span><span class="on">Essay</span></div>
+      <div class="push btn">Buat dengan AI</div>
+    </div>
+    <figcaption>7. Orang tua: masukkan materi dan pilih hasilnya.</figcaption>
+  </figure>
+
+  <figure>
+    <div class="screen">
+      <h2>Periksa dulu</h2>
+      <p style="font-size:13px;font-weight:500">Dibuat oleh AI, bisa salah. Perbaiki sebelum diterbitkan.</p>
+      <h3>Rangkuman</h3>
+      <div class="field">Tumbuhan bisa membuat makanannya sendiri…</div>
+      <h3>Soal 1 dari 6</h3>
+      <div class="field">Bagian mana yang menyerap air?<br>✅ Akar<br>Daun, Bunga, Buah</div>
+      <div class="btn plain">Ubah soal ini</div>
+      <div class="push btn" style="background:var(--mint)">Terbitkan untuk anak</div>
+    </div>
+    <figcaption>8. Orang tua: cek hasil AI, lalu terbitkan.</figcaption>
+  </figure>
+</main>
+</body>
+</html>

@@ -1,0 +1,92 @@
+export type AgeGroup = "5-7" | "8-10" | "11-13";
+export const AGE_GROUPS: AgeGroup[] = ["5-7", "8-10", "11-13"];
+
+export type Child = { id: string; nickname: string; avatar: string; age_group: AgeGroup; stars: number };
+
+export type MaterialItem = {
+  id: string;
+  title: string;
+  status: "draft" | "published";
+  age_group: AgeGroup;
+  has_summary: boolean;
+  question_count: number;
+  stars: number | null;
+};
+
+export type Question = {
+  id: string;
+  kind: "choice" | "essay";
+  prompt: string;
+  options: string[] | null;
+  correct_index?: number | null;
+  answer_guide?: string | null;
+  explanation?: string | null;
+};
+
+export type Material = {
+  id: string;
+  title: string;
+  status: "draft" | "published";
+  age_group: AgeGroup;
+  summary: { icon: string; text: string }[];
+  questions: Question[];
+};
+
+export type Grade = { score: number; feedback: string | null; correct_index: number | null; explanation: string | null };
+export type Result = { score: number; stars: number; correct: number; total: number };
+
+/* Token anak disimpan di perangkat. Token orang tua hanya di memori,
+   sehingga hilang saat halaman ditutup atau dimuat ulang. */
+const KEY = "alula.token";
+let childToken = localStorage.getItem(KEY);
+let parentToken: string | null = null;
+let onSignedOut = () => {};
+
+export const hasFamilyToken = () => childToken !== null;
+export const isParent = () => parentToken !== null;
+export const leaveParent = () => {
+  parentToken = null;
+};
+export const setSignedOutHandler = (handler: () => void) => {
+  onSignedOut = handler;
+};
+
+export async function api<T>(path: string, method = "GET", body?: unknown): Promise<T> {
+  const token = parentToken ?? childToken;
+  let response: Response;
+  try {
+    response = await fetch(`/api${path}`, {
+      method,
+      headers: {
+        ...(body !== undefined && { "Content-Type": "application/json" }),
+        ...(token && { Authorization: `Bearer ${token}` }),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    throw new Error("Tidak bisa terhubung. Periksa internet lalu coba lagi.");
+  }
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    if (response.status === 401) {
+      // Sesi habis: buang token dan kembali ke awal.
+      if (parentToken) parentToken = null;
+      else {
+        childToken = null;
+        localStorage.removeItem(KEY);
+      }
+      onSignedOut();
+    }
+    throw new Error(data?.error ?? "Ada gangguan. Coba lagi sebentar.");
+  }
+  return data as T;
+}
+
+export async function login(kind: "family" | "parent", code: string) {
+  const { token } = await api<{ token: string }>("/login", "POST", { kind, code });
+  if (kind === "parent") parentToken = token;
+  else {
+    childToken = token;
+    localStorage.setItem(KEY, token);
+  }
+}

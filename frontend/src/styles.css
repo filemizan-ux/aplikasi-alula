@@ -1,0 +1,112 @@
+:root {
+  --ink: #2e2a5a;
+  --paper: #fdfcff;
+  --sky: #c5e6ff;
+  --lilac: #ddd1ff;
+  --mint: #c6f2dd;
+  --sun: #ffe07a;
+  --berry: #ffc2d4;
+  --line: #d8d3ee;
+  --display: "Baloo 2", system-ui, sans-serif;
+  --body: "Nunito", system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: var(--body); font-weight: 700; font-size: 17px; line-height: 1.45; color: var(--ink); background: #eeeafb; }
+h1, h2, h3 { font-family: var(--display); line-height: 1.15; }
+h1 { font-size: 2rem; }
+
+/* Tablet dan desktop sama: lebar maksimal selebar tablet. */
+.app {
+  max-width: 768px;
+  min-height: 100dvh;
+  margin: 0 auto;
+  background: var(--paper);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 22px clamp(18px, 6vw, 56px) calc(24px + env(safe-area-inset-bottom));
+}
+
+.center { text-align: center; }
+.push { margin-top: auto; }
+.row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.muted { font-size: 0.85rem; font-weight: 500; }
+.mascot { display: block; margin: 0 auto; flex: none; }
+.card .mascot { margin: 0; }
+
+.btn {
+  display: block;
+  width: 100%;
+  border: 3px solid var(--ink);
+  border-radius: 18px;
+  box-shadow: 0 5px 0 var(--ink);
+  background: var(--sun);
+  padding: 13px 16px;
+  font: 800 1.05rem var(--display);
+  color: var(--ink);
+  cursor: pointer;
+  margin-bottom: 5px;
+}
+.btn:active:not(:disabled) { transform: translateY(5px); box-shadow: none; }
+.btn:disabled { opacity: 0.55; cursor: default; }
+.btn.plain { background: #fff; }
+.btn.go { background: var(--mint); }
+.link { background: none; border: 0; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; padding: 8px; }
+.back { align-self: flex-start; }
+
+.card {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  width: 100%;
+  border: 0;
+  border-radius: 22px;
+  padding: 14px 18px;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+}
+button.card { cursor: pointer; }
+.card small { display: block; font-size: 0.82rem; font-weight: 500; }
+.icon { font-size: 2rem; flex: none; }
+.sky { background: var(--sky); }
+.lilac { background: var(--lilac); }
+.mint { background: var(--mint); }
+.sun { background: #fff0b8; }
+.berry { background: var(--berry); }
+
+label, fieldset { display: flex; flex-direction: column; gap: 6px; border: 0; }
+legend { font-family: var(--display); margin-bottom: 8px; }
+input:not([type="radio"]), textarea {
+  width: 100%;
+  border: 3px solid var(--line);
+  border-radius: 16px;
+  padding: 12px 14px;
+  font: 500 1rem var(--body);
+  color: var(--ink);
+  background: #fff;
+}
+textarea { resize: vertical; }
+:focus-visible { outline: 3px solid #6b4fd8; outline-offset: 2px; }
+
+.chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.chip { border: 3px solid var(--line); border-radius: 40px; background: #fff; padding: 7px 15px; font: inherit; color: inherit; cursor: pointer; }
+.chip[aria-pressed="true"] { border-color: var(--ink); background: var(--lilac); }
+
+/* Jalur batu loncatan: kemajuan quiz. */
+.path { display: flex; gap: 7px; }
+.path i { flex: 1; height: 14px; border-radius: 10px; background: #e9e6f4; }
+.path i.done { background: #62cf9b; }
+.path i.now { background: var(--sun); outline: 3px solid var(--ink); }
+
+.option { width: 100%; border: 3px solid var(--line); border-radius: 18px; background: #fff; padding: 14px 16px; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.option:disabled { cursor: default; }
+.option.picked { border-color: var(--ink); background: var(--lilac); }
+.option.right { border-color: var(--ink); background: var(--mint); }
+.option.wrong { border-color: var(--ink); background: var(--berry); }
+
+.error { background: var(--berry); border-radius: 14px; padding: 10px 14px; }
+.box { border: 3px solid var(--line); border-radius: 20px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.stars { font-size: 3.4rem; }
+.pre { white-space: pre-wrap; }
