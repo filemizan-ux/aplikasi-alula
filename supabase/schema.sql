@@ -23,6 +23,9 @@ create table if not exists materials (
   created_at   timestamptz not null default now()
 );
 
+-- 0 = tanpa timer. Detik per soal pilihan ganda; essay mendapat 3 kali lipat.
+alter table materials add column if not exists timer_seconds int not null default 0;
+
 create table if not exists questions (
   id             uuid primary key default gen_random_uuid(),
   material_id    uuid not null references materials (id) on delete cascade,

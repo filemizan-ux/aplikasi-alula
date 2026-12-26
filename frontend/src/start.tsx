@@ -9,8 +9,8 @@ export function FamilyLogin({ done }: { done: () => void }) {
   const [code, setCode] = useState("");
   const { busy, error, run } = useAction();
   return (
-    <form className="app center" onSubmit={submit(() => run(async () => { await login("family", code); done(); }))}>
-      <div className="push"><Tunas size={140} /></div>
+    <form className="app entry center" onSubmit={submit(() => run(async () => { await login("family", code); done(); }))}>
+      <Tunas size={140} />
       <h1>Belajar Alula</h1>
       <p>Orang tua, masukkan kode keluarga. Cukup sekali di perangkat ini.</p>
       <label>
@@ -18,7 +18,7 @@ export function FamilyLogin({ done }: { done: () => void }) {
         <input type="password" value={code} onChange={(e) => setCode(e.target.value)} autoComplete="current-password" required />
       </label>
       <ErrorText message={error} />
-      <button className="btn push" disabled={busy}>Masuk</button>
+      <button className="btn" disabled={busy}>Masuk</button>
     </form>
   );
 }
@@ -27,7 +27,7 @@ export function ParentLogin({ done, back }: { done: () => void; back: () => void
   const [pin, setPin] = useState("");
   const { busy, error, run } = useAction();
   return (
-    <form className="app" onSubmit={submit(() => run(async () => { await login("parent", pin); done(); }))}>
+    <form className="app entry" onSubmit={submit(() => run(async () => { await login("parent", pin); done(); }))}>
       <Back onClick={back} />
       <Tunas />
       <h1 className="center">Menu orang tua</h1>
@@ -79,7 +79,7 @@ export function RegisterChild({ done, back }: { done: (child: Child) => void; ba
         </label>
       )}
       <ErrorText message={error} />
-      <button className="btn push" disabled={busy || !nickname.trim()}>Daftarkan</button>
+      <button className="btn" disabled={busy || !nickname.trim()}>Daftarkan</button>
     </form>
   );
 }

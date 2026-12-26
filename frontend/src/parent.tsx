@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { AGE_GROUPS, api, type AgeGroup, type Child, type Material, type MaterialItem, type Question } from "./api";
+import { AGE_GROUPS, api, type AgeGroup, type Child, type HistoryItem, type Material, type MaterialItem, type Question } from "./api";
+import { History, HistoryDetail } from "./history";
 import { RegisterChild } from "./start";
 import { Back, Chips, ErrorText, Loading, submit, useAction, useLoad } from "./ui";
 
-type View = { name: "list" } | { name: "add" } | { name: "register" } | { name: "review"; id: string };
+type View = { name: "list" } | { name: "add" } | { name: "register" } | { name: "review"; id: string } | { name: "history" } | { name: "attempt"; item: HistoryItem };
 
 export function ParentArea({ leave }: { leave: () => void }) {
   const [view, setView] = useState<View>({ name: "list" });
@@ -11,6 +12,8 @@ export function ParentArea({ leave }: { leave: () => void }) {
   if (view.name === "add") return <AddMaterial back={list} created={(id) => setView({ name: "review", id })} />;
   if (view.name === "register") return <RegisterChild back={list} done={list} />;
   if (view.name === "review") return <Review key={view.id} id={view.id} back={list} />;
+  if (view.name === "history") return <History back={list} open={(item) => setView({ name: "attempt", item })} />;
+  if (view.name === "attempt") return <HistoryDetail item={view.item} back={() => setView({ name: "history" })} />;
   return <ParentHome go={setView} leave={leave} />;
 }
 
@@ -32,6 +35,7 @@ function ParentHome({ go, leave }: { go: (view: View) => void; leave: () => void
       <Back onClick={leave}>Keluar menu orang tua</Back>
       <h1>Menu orang tua</h1>
       <button className="btn" onClick={() => go({ name: "add" })}>Tambah materi</button>
+      <button className="btn plain" onClick={() => go({ name: "history" })}>📋 Riwayat quiz</button>
 
       <h2>Materi</h2>
       {!materials.data ? (
@@ -133,6 +137,12 @@ function Review({ id, back }: { id: string; back: () => void }) {
   const editChunk = (i: number, text: string) =>
     change({ summary: data.summary.map((c, j) => (j === i ? { ...c, text } : c)) });
 
+  const setTimer = (seconds: number) =>
+    action.run(async () => {
+      await api(`/materials/${id}/timer`, "POST", { seconds });
+      change({ timer_seconds: seconds });
+    });
+
   const save = () => api(`/materials/${id}`, "PUT", { title: data.title, summary: data.summary, questions: data.questions });
   const setStatus = (status: string) => api(`/materials/${id}/status`, "POST", { status });
 
@@ -153,6 +163,12 @@ function Review({ id, back }: { id: string; back: () => void }) {
           ? "Dibuat oleh AI, bisa salah. Perbaiki sebelum diterbitkan. Perubahan hilang bila keluar tanpa menyimpan."
           : "Tarik kembali menjadi draf untuk mengubah isinya."}
       </p>
+      {data.questions.length > 0 && (
+        <>
+          <Chips label="Timer per soal" value={data.timer_seconds} onChange={setTimer} options={[0, 15, 30, 60, 120].map((n) => ({ value: n, label: n === 0 ? "Tanpa" : `${n} dtk` }))} />
+          <p className="muted">Essay mendapat waktu 3 kali lipat. Pilihan timer langsung tersimpan.</p>
+        </>
+      )}
       <fieldset disabled={!draft || action.busy} style={{ gap: 14 }}>
         <label>
           Judul

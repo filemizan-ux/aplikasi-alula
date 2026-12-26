@@ -27,6 +27,9 @@ pub fn router() -> Router<State> {
             get(get_material).put(update_material).delete(remove_material),
         )
         .route("/materials/{id}/status", post(set_status))
+        .route("/materials/{id}/timer", post(set_timer))
+        .route("/history", get(history))
+        .route("/history/{id}", get(history_detail))
         .route("/attempts", post(start_attempt))
         .route("/attempts/{id}/answers", post(answer))
         .route("/attempts/{id}/finish", post(finish))
@@ -199,7 +202,7 @@ async fn get_material(
     let client = state.db.client().await?;
     let rows = client
         .query_typed(
-            "select title, status, age_group, summary from materials
+            "select title, status, age_group, summary, timer_seconds from materials
              where id = $1 and ($2 or status = 'published')",
             &[(&id, Type::UUID), (&session.parent, Type::BOOL)],
         )
@@ -236,6 +239,7 @@ async fn get_material(
         "age_group": material.get::<_, String>(2),
         "summary": material.get::<_, Option<Value>>(3).unwrap_or_else(|| json!([])),
         "questions": questions,
+        "timer_seconds": material.get::<_, i32>(4),
     })))
 }
 
@@ -540,6 +544,35 @@ async fn set_status(
     ok()
 }
 
+#[derive(Deserialize)]
+struct Timer {
+    seconds: i32,
+}
+
+async fn set_timer(
+    _: Parent,
+    AxumState(state): AxumState<State>,
+    Path(id): Path<Uuid>,
+    Json(body): Json<Timer>,
+) -> Reply {
+    if ![0, 15, 30, 60, 120].contains(&body.seconds) {
+        return Err(AppError::bad("Pilihan timer tidak dikenal"));
+    }
+    let rows = state
+        .db
+        .client()
+        .await?
+        .query_typed(
+            "update materials set timer_seconds = $2 where id = $1 returning id",
+            &[(&id, Type::UUID), (&body.seconds, Type::INT4)],
+        )
+        .await?;
+    if rows.is_empty() {
+        return Err(AppError::not_found());
+    }
+    ok()
+}
+
 async fn remove_material(
     _: Parent,
     AxumState(state): AxumState<State>,
@@ -588,6 +621,9 @@ struct Answer {
     question_id: Uuid,
     choice_index: Option<i32>,
     essay_text: Option<String>,
+    /// Waktu habis: soal boleh dikirim tanpa jawaban.
+    #[serde(default)]
+    timed_out: bool,
 }
 
 async fn answer(
@@ -631,7 +667,16 @@ async fn answer(
         return reply(score, row.get(7));
     }
 
-    let (score, feedback, choice, essay) = if kind == "choice" {
+    let unanswered = body.timed_out
+        && if kind == "choice" {
+            body.choice_index.is_none()
+        } else {
+            body.essay_text.as_deref().unwrap_or("").trim().is_empty()
+        };
+
+    let (score, feedback, choice, essay) = if unanswered {
+        (0, Some("Waktu habis".to_string()), None, None)
+    } else if kind == "choice" {
         let choice = body
             .choice_index
             .ok_or_else(|| AppError::bad("Pilih satu jawaban"))?;
@@ -716,4 +761,86 @@ async fn finish(
     Ok(Json(
         json!({ "score": score, "stars": stars, "correct": correct, "total": total }),
     ))
+}
+
+/* ---------- riwayat (orang tua) ---------- */
+
+async fn history(_: Parent, AxumState(state): AxumState<State>) -> Reply {
+    let rows = state
+        .db
+        .client()
+        .await?
+        .query_typed(
+            "select a.id, c.nickname, c.avatar, m.title, a.score, a.stars,
+                    extract(epoch from a.started_at)::bigint,
+                    extract(epoch from a.finished_at - a.started_at)::int,
+                    count(x.id)::int,
+                    (select count(*) from questions q where q.material_id = m.id)::int
+             from attempts a
+             join children c on c.id = a.child_id
+             join materials m on m.id = a.material_id
+             join answers x on x.attempt_id = a.id
+             group by a.id, c.id, m.id
+             order by a.started_at desc
+             limit 100",
+            &[],
+        )
+        .await?;
+    let list: Vec<Value> = rows
+        .iter()
+        .map(|r| {
+            json!({
+                "id": r.get::<_, Uuid>(0),
+                "nickname": r.get::<_, String>(1),
+                "avatar": r.get::<_, String>(2),
+                "title": r.get::<_, String>(3),
+                "score": r.get::<_, Option<i32>>(4),
+                "stars": r.get::<_, Option<i32>>(5),
+                "started_at": r.get::<_, i64>(6),
+                "duration": r.get::<_, Option<i32>>(7),
+                "answered": r.get::<_, i32>(8),
+                "total": r.get::<_, i32>(9),
+            })
+        })
+        .collect();
+    Ok(Json(json!(list)))
+}
+
+async fn history_detail(
+    _: Parent,
+    AxumState(state): AxumState<State>,
+    Path(id): Path<Uuid>,
+) -> Reply {
+    let rows = state
+        .db
+        .client()
+        .await?
+        .query_typed(
+            "select q.prompt, q.kind, q.options, q.correct_index, q.answer_guide,
+                    x.choice_index, x.essay_text, x.score, x.feedback
+             from attempts a
+             join questions q on q.material_id = a.material_id
+             left join answers x on x.attempt_id = a.id and x.question_id = q.id
+             where a.id = $1
+             order by q.position",
+            &[(&id, Type::UUID)],
+        )
+        .await?;
+    let list: Vec<Value> = rows
+        .iter()
+        .map(|r| {
+            json!({
+                "prompt": r.get::<_, String>(0),
+                "kind": r.get::<_, String>(1),
+                "options": r.get::<_, Option<Value>>(2),
+                "correct_index": r.get::<_, Option<i32>>(3),
+                "answer_guide": r.get::<_, Option<String>>(4),
+                "choice_index": r.get::<_, Option<i32>>(5),
+                "essay_text": r.get::<_, Option<String>>(6),
+                "score": r.get::<_, Option<i32>>(7),
+                "feedback": r.get::<_, Option<String>>(8),
+            })
+        })
+        .collect();
+    Ok(Json(json!(list)))
 }

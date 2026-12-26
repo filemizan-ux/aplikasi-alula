@@ -110,3 +110,26 @@ textarea { resize: vertical; }
 .box { border: 3px solid var(--line); border-radius: 20px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
 .stars { font-size: 3.4rem; }
 .pre { white-space: pre-wrap; }
+
+/* Layar isian pendek: isi di tengah; saat keyboard muncul, menempel di atas keyboard. */
+.app.entry { min-height: var(--view-height, 100dvh); justify-content: center; }
+.keyboard .app.entry { justify-content: flex-end; gap: 10px; padding-top: 10px; padding-bottom: 8px; }
+.keyboard .app.entry .mascot { width: 64px; height: 64px; }
+.keyboard .app.entry h1 { font-size: 1.5rem; }
+/* Ponsel yang sangat pendek: sisakan hanya yang penting. */
+@media (max-height: 420px) {
+  .app.entry .mascot, .app.entry p:not(.error) { display: none; }
+}
+
+.timer { display: flex; align-items: center; gap: 12px; font-family: var(--display); }
+.timer span { flex: none; min-width: 7.5em; }
+.timer progress { flex: 1; height: 14px; border: 0; border-radius: 10px; overflow: hidden; background: #e9e6f4; accent-color: #62cf9b; }
+.timer progress::-webkit-progress-bar { background: #e9e6f4; }
+.timer progress::-webkit-progress-value { background: #62cf9b; }
+.timer.low { color: #b3184d; }
+.timer.low progress::-webkit-progress-value { background: #e8517f; }
+.timer.low progress::-moz-progress-bar { background: #e8517f; }
+
+dialog.install { margin: auto auto 16px; width: min(440px, calc(100% - 32px)); border: 3px solid var(--ink); border-radius: 24px; padding: 20px; color: var(--ink); background: var(--paper); text-align: center; }
+dialog.install::backdrop { background: rgb(46 42 90 / 0.45); }
+dialog.install > * + * { margin-top: 12px; }

@@ -5,6 +5,8 @@ import "@fontsource/baloo-2/800.css";
 import "@fontsource/nunito/500.css";
 import "@fontsource/nunito/700.css";
 import "./styles.css";
+import { InstallPrompt } from "./install";
+import { watchKeyboard } from "./keyboard";
 import { api, hasFamilyToken, leaveParent, setSignedOutHandler, type Child } from "./api";
 import { ChildArea } from "./child";
 import { ParentArea } from "./parent";
@@ -70,8 +72,11 @@ function App() {
   return signedIn ? <Family key={session} /> : <FamilyLogin done={() => setSignedIn(true)} />;
 }
 
+watchKeyboard();
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <App />
+    <InstallPrompt />
   </StrictMode>,
 );

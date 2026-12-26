@@ -30,6 +30,32 @@ export type Material = {
   age_group: AgeGroup;
   summary: { icon: string; text: string }[];
   questions: Question[];
+  timer_seconds: number;
+};
+
+export type HistoryItem = {
+  id: string;
+  nickname: string;
+  avatar: string;
+  title: string;
+  score: number | null;
+  stars: number | null;
+  started_at: number;
+  duration: number | null;
+  answered: number;
+  total: number;
+};
+
+export type HistoryAnswer = {
+  prompt: string;
+  kind: "choice" | "essay";
+  options: string[] | null;
+  correct_index: number | null;
+  answer_guide: string | null;
+  choice_index: number | null;
+  essay_text: string | null;
+  score: number | null;
+  feedback: string | null;
 };
 
 export type Grade = { score: number; feedback: string | null; correct_index: number | null; explanation: string | null };
