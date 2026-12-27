@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useBackHandler } from "./back";
+import { Picture } from "./picture";
 import { duckMusic, playCorrect, playWrong, unlockSound } from "./sound";
 import { api, type Child, type Grade, type Material, type MaterialItem, type Result } from "./api";
 import { Back, ErrorText, Loading, submit, Tunas, useAction, useLoad } from "./ui";
@@ -109,7 +110,10 @@ function Lesson({ id, child, close }: { id: string; child: Child; close: () => v
       {data.summary.map((chunk, i) => (
         <div key={i} className={`card ${color(i)}`}>
           <span className="icon">{chunk.icon}</span>
-          <p>{chunk.text}</p>
+          <div className="grow">
+            <p>{chunk.text}</p>
+            {chunk.image && <Picture id={chunk.image} />}
+          </div>
         </div>
       ))}
       <ErrorText message={action.error} />
@@ -224,6 +228,7 @@ function Quiz({ material, attempt, child, close, again }: {
         </div>
       )}
       <h2>{question.prompt}</h2>
+      {question.image_id && <Picture key={question.image_id} id={question.image_id} />}
 
       {question.kind === "choice" ? (
         question.options?.map((option, i) => (

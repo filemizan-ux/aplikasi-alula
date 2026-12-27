@@ -1,5 +1,7 @@
 use axum::body::Bytes;
 use axum::extract::{DefaultBodyLimit, Path, Query, State as AxumState};
+use axum::http::header;
+use axum::response::IntoResponse;
 use axum::routing::{get, post, put};
 use axum::{Json, Router};
 use serde::Deserialize;
@@ -12,7 +14,10 @@ use crate::error::{AppError, Result};
 use crate::{ai, extract, State};
 
 const MAX_TEXT: usize = 30_000;
-const MAX_FILE: usize = 10 * 1024 * 1024;
+const MAX_FILE: usize = 20 * 1024 * 1024;
+/// Gambar ilustrasi sudah dikecilkan di ponsel, jadi jauh di bawah batas ini.
+const MAX_IMAGE: usize = 2 * 1024 * 1024;
+const MAX_IMAGES: i64 = 60;
 const AGE_GROUPS: [&str; 3] = ["5-7", "8-10", "11-13"];
 
 type Reply = Result<Json<Value>>;
@@ -32,6 +37,11 @@ pub fn router() -> Router<State> {
         .route("/materials/{id}/timer", post(set_timer))
         .route("/materials/{id}/children", post(set_audience))
         .route("/extract", post(extract_text).layer(DefaultBodyLimit::max(MAX_FILE)))
+        .route(
+            "/materials/{id}/images",
+            post(add_image).layer(DefaultBodyLimit::max(MAX_IMAGE)),
+        )
+        .route("/images/{id}", get(get_image))
         .route("/history", get(history))
         .route("/history/{id}", get(history_detail))
         .route("/attempts", post(start_attempt))
@@ -252,7 +262,7 @@ async fn get_material(
     let material = rows.first().ok_or_else(AppError::not_found)?;
     let questions: Vec<Value> = client
         .query_typed(
-            "select id, kind, prompt, options, correct_index, answer_guide, explanation
+            "select id, kind, prompt, options, correct_index, answer_guide, explanation, image_id
              from questions where material_id = $1 order by position",
             &[(&id, Type::UUID)],
         )
@@ -264,6 +274,7 @@ async fn get_material(
                 "kind": r.get::<_, String>(1),
                 "prompt": r.get::<_, String>(2),
                 "options": r.get::<_, Option<Value>>(3),
+                "image_id": r.get::<_, Option<Uuid>>(7),
             });
             // Kunci jawaban tidak dikirim ke perangkat anak.
             if session.parent {
@@ -479,6 +490,7 @@ async fn create_material(
 struct Chunk {
     icon: String,
     text: String,
+    image: Option<Uuid>,
 }
 
 #[derive(Deserialize)]
@@ -489,6 +501,7 @@ struct EditedQuestion {
     correct_index: Option<i32>,
     answer_guide: Option<String>,
     explanation: Option<String>,
+    image_id: Option<Uuid>,
 }
 
 #[derive(Deserialize)]
@@ -508,8 +521,20 @@ async fn update_material(
     let title = text(&body.title, "Judul", 80)?;
     let mut summary = Vec::new();
     for chunk in &body.summary {
-        summary.push(json!({ "icon": chunk.icon, "text": text(&chunk.text, "Rangkuman", 600)? }));
+        let mut saved = json!({ "icon": chunk.icon, "text": text(&chunk.text, "Rangkuman", 600)? });
+        if let Some(image) = chunk.image {
+            saved["image"] = json!(image);
+        }
+        summary.push(saved);
     }
+    let mut images: Vec<Uuid> = body
+        .summary
+        .iter()
+        .filter_map(|c| c.image)
+        .chain(body.questions.iter().filter_map(|q| q.image_id))
+        .collect();
+    images.sort();
+    images.dedup();
 
     let mut client = state.db.client().await?;
     let tx = client.transaction().await?;
@@ -526,6 +551,18 @@ async fn update_material(
         .await?;
     if updated.is_empty() {
         return Err(AppError::bad("Hanya draf yang bisa diubah"));
+    }
+
+    // Hanya gambar milik materi ini yang boleh dipakai.
+    let found: i64 = tx
+        .query_typed(
+            "select count(*) from images where material_id = $1 and id = any($2)",
+            &[(&id, Type::UUID), (&images, Type::UUID_ARRAY)],
+        )
+        .await?[0]
+        .get(0);
+    if found != images.len() as i64 {
+        return Err(AppError::bad("Gambar tidak ditemukan. Unggah ulang gambarnya."));
     }
 
     let kept: Vec<Uuid> = body.questions.iter().map(|q| q.id).collect();
@@ -565,7 +602,7 @@ async fn update_material(
         let explanation = q.explanation.clone().unwrap_or_default();
         tx.query_typed(
             "update questions set prompt = $3, options = $4, correct_index = $5,
-                    answer_guide = $6, explanation = $7
+                    answer_guide = $6, explanation = $7, image_id = $8
              where id = $1 and material_id = $2
                and (kind = 'choice') = ($4 is not null)",
             &[
@@ -576,12 +613,76 @@ async fn update_material(
                 (&correct, Type::INT4),
                 (&guide, Type::TEXT),
                 (&explanation, Type::TEXT),
+                (&q.image_id, Type::UUID),
             ],
         )
         .await?;
     }
+    // Gambar yang sudah tidak dipakai ikut dibuang.
+    tx.query_typed(
+        "delete from images where material_id = $1 and not (id = any($2))",
+        &[(&id, Type::UUID), (&images, Type::UUID_ARRAY)],
+    )
+    .await?;
     tx.commit().await?;
     ok()
+}
+
+/* ---------- gambar ilustrasi ---------- */
+
+async fn add_image(
+    _: Parent,
+    AxumState(state): AxumState<State>,
+    Path(material_id): Path<Uuid>,
+    body: Bytes,
+) -> Reply {
+    let mime = extract::image_type(&body)
+        .ok_or_else(|| AppError::bad("Pakai gambar JPG, PNG, atau WEBP"))?;
+    let data = body.to_vec();
+    let rows = state
+        .db
+        .client()
+        .await?
+        .query_typed(
+            "insert into images (material_id, mime, data)
+             select m.id, $2, $3 from materials m
+             where m.id = $1 and m.status = 'draft'
+               and (select count(*) from images i where i.material_id = m.id) < $4
+             returning id",
+            &[
+                (&material_id, Type::UUID),
+                (&mime, Type::TEXT),
+                (&data, Type::BYTEA),
+                (&MAX_IMAGES, Type::INT8),
+            ],
+        )
+        .await?;
+    let row = rows.first().ok_or_else(|| {
+        AppError::bad("Gambar hanya bisa ditambah ke draf, paling banyak 60 per materi")
+    })?;
+    Ok(Json(json!({ "id": row.get::<_, Uuid>(0) })))
+}
+
+async fn get_image(
+    _: Session,
+    AxumState(state): AxumState<State>,
+    Path(id): Path<Uuid>,
+) -> Result<impl IntoResponse> {
+    let rows = state
+        .db
+        .client()
+        .await?
+        .query_typed("select mime, data from images where id = $1", &[(&id, Type::UUID)])
+        .await?;
+    let row = rows.first().ok_or_else(AppError::not_found)?;
+    Ok((
+        [
+            (header::CONTENT_TYPE, row.get::<_, String>(0)),
+            (header::CACHE_CONTROL, "private, max-age=31536000, immutable".to_string()),
+            (header::X_CONTENT_TYPE_OPTIONS, "nosniff".to_string()),
+        ],
+        row.get::<_, Vec<u8>>(1),
+    ))
 }
 
 #[derive(Deserialize)]

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { AGE_GROUPS, api, type AgeGroup, type Child, type HistoryItem, type Material, type MaterialItem, type Question } from "./api";
 import { FilePicker } from "./upload";
+import { Illustration } from "./picture";
 import { History, HistoryDetail } from "./history";
 import { AudiencePicker, audienceName } from "./audience";
 import { ChildForm } from "./start";
@@ -151,6 +152,7 @@ function Review({ id, back }: { id: string; back: () => void }) {
   const { data, error, reload, setData } = useLoad(() => api<Material>(`/materials/${id}`), id);
   const action = useAction();
   const children = useLoad(() => api<Child[]>("/children"), "children");
+  const [uploading, setUploading] = useState(0);
 
   if (!data) {
     return (
@@ -167,6 +169,14 @@ function Review({ id, back }: { id: string; back: () => void }) {
     change({ questions: data.questions.map((q, j) => (j === i ? { ...q, ...patch } : q)) });
   const editChunk = (i: number, text: string) =>
     change({ summary: data.summary.map((c, j) => (j === i ? { ...c, text } : c)) });
+
+  // Unggahan selesai belakangan, jadi perubahan diterapkan ke data terbaru.
+  const setChunkImage = (i: number, image: string | null) =>
+    setData((d) => d && { ...d, summary: d.summary.map((c, j) => (j === i ? { ...c, image } : c)) });
+  const setQuestionImage = (questionId: string, image_id: string | null) =>
+    setData((d) => d && { ...d, questions: d.questions.map((q) => (q.id === questionId ? { ...q, image_id } : q)) });
+  const countUpload = (change: 1 | -1) => setUploading((n) => n + change);
+  const locked = action.busy || uploading > 0;
 
   const setTimer = (seconds: number) =>
     action.run(async () => {
@@ -218,15 +228,18 @@ function Review({ id, back }: { id: string; back: () => void }) {
 
         {data.summary.length > 0 && <h2>Rangkuman</h2>}
         {data.summary.map((chunk, i) => (
-          <label key={i}>
-            <span>{chunk.icon} Bagian {i + 1}</span>
-            <textarea rows={3} value={chunk.text} maxLength={600} onChange={(e) => editChunk(i, e.target.value)} required />
+          <div key={i} className="stack">
+            <label>
+              <span>{chunk.icon} Bagian {i + 1}</span>
+              <textarea rows={3} value={chunk.text} maxLength={600} onChange={(e) => editChunk(i, e.target.value)} required />
+            </label>
+            <Illustration materialId={id} image={chunk.image} editable={draft} onChange={(image) => setChunkImage(i, image)} onBusy={countUpload} />
             {draft && (
-              <button type="button" className="link back" onClick={() => change({ summary: data.summary.filter((_, j) => j !== i) })}>
+              <button type="button" className="link back" disabled={uploading > 0} onClick={() => change({ summary: data.summary.filter((_, j) => j !== i) })}>
                 Buang bagian ini
               </button>
             )}
-          </label>
+          </div>
         ))}
 
         {data.questions.map((q, i) => (
@@ -235,6 +248,7 @@ function Review({ id, back }: { id: string; back: () => void }) {
               Soal {i + 1} ({q.kind === "choice" ? "pilihan ganda" : "essay"})
               <textarea rows={2} value={q.prompt} maxLength={500} onChange={(e) => editQuestion(i, { prompt: e.target.value })} required />
             </label>
+            <Illustration materialId={id} image={q.image_id} editable={draft} onChange={(image) => setQuestionImage(q.id, image)} onBusy={countUpload} />
             {q.options?.map((option, n) => (
               <div key={n} className="row">
                 <input type="radio" name={q.id} checked={q.correct_index === n} onChange={() => editQuestion(i, { correct_index: n })} aria-label={`Pilihan ${n + 1} benar`} />
@@ -258,8 +272,8 @@ function Review({ id, back }: { id: string; back: () => void }) {
       <ErrorText message={action.error} />
       {draft ? (
         <>
-          <button className="btn go" disabled={action.busy}>Terbitkan untuk anak</button>
-          <button type="button" className="btn plain" onClick={keepDraft} disabled={action.busy}>Simpan draf</button>
+          <button className="btn go" disabled={locked}>Terbitkan untuk anak</button>
+          <button type="button" className="btn plain" onClick={keepDraft} disabled={locked}>Simpan draf</button>
         </>
       ) : (
         <button type="button" className="btn plain" onClick={withdraw} disabled={action.busy}>Tarik kembali jadi draf</button>

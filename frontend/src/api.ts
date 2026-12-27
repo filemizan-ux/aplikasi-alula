@@ -22,6 +22,7 @@ export type Question = {
   correct_index?: number | null;
   answer_guide?: string | null;
   explanation?: string | null;
+  image_id?: string | null;
 };
 
 export type Material = {
@@ -29,7 +30,7 @@ export type Material = {
   title: string;
   status: "draft" | "published";
   age_group: AgeGroup;
-  summary: { icon: string; text: string }[];
+  summary: { icon: string; text: string; image?: string | null }[];
   questions: Question[];
   timer_seconds: number;
   child_ids: string[] | null;
@@ -86,6 +87,24 @@ export function api<T>(path: string, method = "GET", body?: unknown): Promise<T>
 
 export const extractText = (file: Blob) =>
   request<{ text: string; truncated: boolean }>("/extract", { method: "POST", body: file, headers: { "Content-Type": "application/octet-stream" } });
+
+export const uploadImage = (materialId: string, file: Blob) =>
+  request<{ id: string }>(`/materials/${materialId}/images`, { method: "POST", body: file, headers: { "Content-Type": "application/octet-stream" } });
+
+/* <img> tidak bisa mengirim token, jadi gambar diambil lewat fetch lalu dijadikan URL lokal. */
+const images = new Map<string, Promise<string>>();
+export function imageUrl(id: string) {
+  let url = images.get(id);
+  if (!url) {
+    url = fetch(`/api/images/${id}`, { headers: { Authorization: `Bearer ${parentToken ?? childToken}` } }).then(async (response) => {
+      if (!response.ok) throw new Error("Gambar tidak bisa dimuat");
+      return URL.createObjectURL(await response.blob());
+    });
+    url.catch(() => images.delete(id)); // coba lagi lain kali
+    images.set(id, url);
+  }
+  return url;
+}
 
 async function request<T>(path: string, init: RequestInit): Promise<T> {
   const token = parentToken ?? childToken;

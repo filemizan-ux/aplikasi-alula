@@ -138,7 +138,16 @@ dialog.install > * + * { margin-top: 12px; }
 
 .music { position: fixed; top: 10px; right: max(10px, calc(50% - 374px)); z-index: 2; width: 44px; height: 44px; border: 3px solid var(--ink); border-radius: 50%; background: #fff; font-size: 1.1rem; cursor: pointer; }
 .music[aria-pressed="false"] { opacity: 0.55; }
-input[type="file"] { padding: 10px; font-size: 0.9rem; }
+
+/* Tombol pilih file: input asli disembunyikan, labelnya yang jadi tombol. */
+label.file { position: relative; text-align: center; }
+label.file input[type="file"] { position: absolute; width: 1px; height: 1px; opacity: 0; }
+label.file:focus-within { outline: 3px solid #6b4fd8; outline-offset: 2px; }
+label.file:has(input:disabled) { opacity: 0.55; cursor: default; }
+
+.picture { display: block; width: 100%; max-height: 320px; object-fit: contain; border-radius: 16px; }
+.stack { display: flex; flex-direction: column; gap: 8px; }
+.grow { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
 
 .exit { position: fixed; inset: 0; z-index: 3; display: grid; place-items: center; padding: 20px; background: rgb(46 42 90 / 0.45); }
 .exit > div { width: min(360px, 100%); border: 3px solid var(--ink); border-radius: 24px; padding: 20px; background: var(--paper); text-align: center; }

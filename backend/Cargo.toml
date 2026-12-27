@@ -17,7 +17,7 @@ reqwest = { version = "0.12", default-features = false, features = ["json", "nat
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"
-tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "signal", "time"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "signal", "sync", "time"] }
 tokio-postgres = { version = "0.7.13", features = ["with-serde_json-1", "with-uuid-1"] }
 tower-http = { version = "0.6", features = ["fs"] }
 tracing = "0.1"

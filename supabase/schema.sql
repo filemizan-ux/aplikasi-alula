@@ -46,6 +46,18 @@ create table if not exists questions (
   )
 );
 
+-- Gambar ilustrasi rangkuman dan soal. Dikecilkan di ponsel sebelum diunggah.
+create table if not exists images (
+  id           uuid primary key default gen_random_uuid(),
+  material_id  uuid not null references materials (id) on delete cascade,
+  mime         text not null,
+  data         bytea not null,
+  created_at   timestamptz not null default now()
+);
+alter table questions add column if not exists image_id uuid references images (id) on delete set null;
+create index if not exists images_material_idx on images (material_id);
+alter table images enable row level security;
+
 create table if not exists attempts (
   id           uuid primary key default gen_random_uuid(),
   child_id     uuid not null references children (id) on delete cascade,

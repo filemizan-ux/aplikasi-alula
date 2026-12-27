@@ -3,6 +3,8 @@
 use std::io::{Cursor, Read};
 use std::time::Duration;
 
+use tokio::sync::Semaphore;
+
 use zip::ZipArchive;
 
 use crate::error::{AppError, Result};
@@ -11,11 +13,14 @@ use crate::{ai, State};
 /// Batas isi XML setelah dibuka, supaya file zip jebakan tidak menghabiskan memori.
 const MAX_XML: u64 = 15 * 1024 * 1024;
 
+/// Satu file diproses pada satu waktu, supaya memori server kecil tidak habis.
+static READING: Semaphore = Semaphore::const_new(1);
+
 fn unreadable() -> AppError {
     AppError::bad("File tidak bisa dibaca. Pastikan isinya tidak rusak atau terkunci.")
 }
 
-fn image_type(data: &[u8]) -> Option<&'static str> {
+pub fn image_type(data: &[u8]) -> Option<&'static str> {
     if data.starts_with(&[0xFF, 0xD8, 0xFF]) {
         Some("image/jpeg")
     } else if data.starts_with(b"\x89PNG\r\n\x1a\n") {
@@ -38,7 +43,11 @@ pub async fn text_from(state: &State, data: Vec<u8>) -> Result<String> {
         ));
     }
     // Pembacaan file berat dijalankan terpisah; kegagalan di dalamnya tidak mematikan server.
-    let task = tokio::task::spawn_blocking(move || if is_pdf { pdf(&data) } else { office(data) });
+    let turn = READING.acquire().await.map_err(|_| unreadable())?;
+    let task = tokio::task::spawn_blocking(move || {
+        let _turn = turn; // dilepas setelah selesai, walau permintaannya sudah kedaluwarsa
+        if is_pdf { pdf(&data) } else { office(data) }
+    });
     tokio::time::timeout(Duration::from_secs(45), task)
         .await
         .map_err(|_| AppError::bad("File terlalu rumit untuk dibaca"))?
